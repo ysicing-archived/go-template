@@ -235,10 +235,11 @@ func TestResendVerification_Unauthorized(t *testing.T) {
 	}
 }
 
-func TestResendVerification_SMTPFailureStillConsumesRateLimit(t *testing.T) {
-	h, users, settings, cache := setupEmailHandler(t)
-	user := createTestUser(t, users, "send-fail@example.com", false)
-	_ = settings.Set(context.Background(), store.SettingSMTPHost, "")
+func TestResendVerification_QueuedMessageConsumesRateLimit(t *testing.T) {
+	h, users, _, cache := setupEmailHandler(t)
+	user := createTestUser(t, users, "queued-resend@example.com", false)
+	q := &fakeEmailQueue{}
+	h.SetQueue(q)
 
 	app := fiber.New()
 	app.Post("/resend", func(c fiber.Ctx) error {
@@ -253,6 +254,9 @@ func TestResendVerification_SMTPFailureStillConsumesRateLimit(t *testing.T) {
 	}
 	if resp1.StatusCode != fiber.StatusOK {
 		t.Fatalf("expected first resend to be queued with 200, got %d", resp1.StatusCode)
+	}
+	if len(q.jobs) != 1 {
+		t.Fatalf("expected one queued job, got %d", len(q.jobs))
 	}
 
 	if _, err := cache.Get(context.Background(), emailResendKey+user.ID); err != nil {
@@ -287,6 +291,8 @@ func TestRegister_WithEmailVerification_SendQueuedWhenSMTPMissing(t *testing.T) 
 	_ = settings.Set(context.Background(), store.SettingEmailVerificationEnabled, "true")
 
 	emailH := NewEmailHandler(users, settings, audit, pointstore.NewPointStore(db), cache)
+	q := &fakeEmailQueue{}
+	emailH.SetQueue(q)
 	authH := authhandler.NewAuthHandler(authhandler.AuthDeps{
 		Users:         users,
 		RefreshTokens: refreshTokens,
@@ -322,6 +328,9 @@ func TestRegister_WithEmailVerification_SendQueuedWhenSMTPMissing(t *testing.T) 
 	respBody, _ := readBody(resp)
 	if resp.StatusCode != fiber.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", resp.StatusCode, string(respBody))
+	}
+	if len(q.jobs) != 1 {
+		t.Fatalf("expected one queued job, got %d", len(q.jobs))
 	}
 
 	var result map[string]any

@@ -146,7 +146,9 @@ func (h *AuthHandler) finishRegister(c fiber.Ctx, user *model.User) error {
 	emailVerificationRequired := h.settings != nil && h.settings.GetBool(store.SettingEmailVerificationEnabled, false)
 	if emailVerificationRequired {
 		resp["email_verification_required"] = true
-		h.sendRegisterVerificationEmail(c, user)
+		if err := h.sendRegisterVerificationEmail(c, user); err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to queue verification email"})
+		}
 		return c.Status(fiber.StatusCreated).JSON(resp)
 	}
 
@@ -159,10 +161,10 @@ func (h *AuthHandler) finishRegister(c fiber.Ctx, user *model.User) error {
 	return c.Status(fiber.StatusCreated).JSON(resp)
 }
 
-func (h *AuthHandler) sendRegisterVerificationEmail(c fiber.Ctx, user *model.User) {
+func (h *AuthHandler) sendRegisterVerificationEmail(c fiber.Ctx, user *model.User) error {
 	if h.emailHandler == nil {
-		return
+		return nil
 	}
 	baseURL := c.Protocol() + "://" + c.Hostname()
-	_ = h.emailHandler.SendVerificationEmail(c, user, baseURL)
+	return h.emailHandler.SendVerificationEmail(c, user, baseURL)
 }

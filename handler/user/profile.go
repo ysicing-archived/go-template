@@ -39,9 +39,11 @@ func (h *UserHandler) UpdateMe(c fiber.Ctx) error {
 	if err := h.users.Update(c.Context(), user); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to update user"})
 	}
+	if err := h.handleEmailChanged(c, userID, user, emailChanged); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to queue verification email"})
+	}
 
 	h.auditProfileUpdate(c, userID)
-	h.handleEmailChanged(c, userID, user, emailChanged)
 	return c.JSON(fiber.Map{"user": response.NewUserResponse(user)})
 }
 
@@ -174,13 +176,15 @@ func (h *UserHandler) auditProfileUpdate(c fiber.Ctx, userID string) {
 	})
 }
 
-func (h *UserHandler) handleEmailChanged(c fiber.Ctx, userID string, user *model.User, emailChanged bool) {
+func (h *UserHandler) handleEmailChanged(c fiber.Ctx, userID string, user *model.User, emailChanged bool) error {
 	if !emailChanged || h.emailHandler == nil || h.settings == nil || !h.settings.GetBool(store.SettingEmailVerificationEnabled, false) {
-		return
+		return nil
 	}
 
 	baseURL := c.Protocol() + "://" + c.Hostname()
-	_ = h.emailHandler.SendVerificationEmail(c, user, baseURL)
+	if err := h.emailHandler.SendVerificationEmail(c, user, baseURL); err != nil {
+		return err
+	}
 	_ = audit.RecordAuditFromFiber(c, h.audit, audit.AuditEvent{
 		UserID:     userID,
 		Action:     model.AuditEmailChange,
@@ -192,4 +196,5 @@ func (h *UserHandler) handleEmailChanged(c fiber.Ctx, userID string, user *model
 			"email": user.Email,
 		},
 	})
+	return nil
 }

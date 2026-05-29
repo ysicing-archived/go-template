@@ -71,6 +71,24 @@ func TestSendVerificationEmailEnqueuesVerificationTask(t *testing.T) {
 	}
 }
 
+func TestSendVerificationEmailFailsWithoutQueue(t *testing.T) {
+	h, users, _, _ := setupEmailHandler(t)
+	user := createTestUser(t, users, "direct@example.com", false)
+
+	app := fiber.New()
+	app.Get("/send", func(c fiber.Ctx) error {
+		return h.SendVerificationEmail(c, user, "https://id.example.com")
+	})
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/send", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != fiber.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", resp.StatusCode)
+	}
+}
+
 func TestHandleVerificationEmailTaskRejectsInvalidPayload(t *testing.T) {
 	h, _, _, _ := setupEmailHandler(t)
 

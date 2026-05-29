@@ -8,69 +8,11 @@ import (
 	"net/smtp"
 	"strconv"
 	"strings"
-	"time"
 
-	"github.com/ysicing/go-template/pkg/logger"
-	"github.com/ysicing/go-template/pkg/metrics"
 	"github.com/ysicing/go-template/store"
 )
 
-func (h *EmailHandler) sendVerificationEmailAsync(userID, userEmail, body string) {
-	ctx, cancel := context.WithTimeout(context.Background(), emailSendTimeout)
-	defer cancel()
-
-	var lastErr error
-	for attempt := 1; attempt <= emailMaxRetries; attempt++ {
-		if err := h.sendEmailWithContext(ctx, userEmail, "Verify your email address", body); err != nil {
-			lastErr = err
-			logger.L.Warn().
-				Err(err).
-				Str("user_id", userID).
-				Str("email", userEmail).
-				Int("attempt", attempt).
-				Int("max_retries", emailMaxRetries).
-				Msg("failed to send verification email, will retry")
-
-			if attempt > 1 {
-				metrics.RecordEmailRetry()
-			}
-			if !waitEmailRetryDelay(ctx, attempt) {
-				break
-			}
-			continue
-		}
-
-		logger.L.Info().
-			Str("user_id", userID).
-			Str("email", userEmail).
-			Int("attempt", attempt).
-			Msg("verification email sent successfully")
-		metrics.RecordEmailSent("verification", "success")
-		return
-	}
-
-	logger.L.Error().
-		Err(lastErr).
-		Str("user_id", userID).
-		Str("email", userEmail).
-		Int("attempts", emailMaxRetries).
-		Msg("failed to send verification email after all retries")
-	metrics.RecordEmailSent("verification", "failure")
-}
-
-func waitEmailRetryDelay(ctx context.Context, attempt int) bool {
-	if ctx.Err() != nil || attempt >= emailMaxRetries {
-		return false
-	}
-	select {
-	case <-ctx.Done():
-		return false
-	case <-time.After(emailRetryDelay):
-		return true
-	}
-}
-
-// sendEmailWithContext sends an email with a context for timeout control.
+// sendEmailWithContext 使用上下文控制 SMTP 发送超时。
 func (h *EmailHandler) sendEmailWithContext(ctx context.Context, to, subject, body string) error {
 	cfg, err := h.loadSMTPConfig()
 	if err != nil {

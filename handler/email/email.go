@@ -2,7 +2,6 @@ package emailhandler
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"html"
 	"time"
@@ -32,7 +31,7 @@ func NewEmailHandler(users *store.UserStore, settings *store.SettingStore, audit
 	return &EmailHandler{users: users, settings: settings, audit: audit, points: points, cache: cache}
 }
 
-// SetQueue 注入异步任务队列；未注入时保持本地 goroutine 降级发送。
+// SetQueue 注入异步任务队列；未注入时发送流程会显式失败。
 func (h *EmailHandler) SetQueue(q queue.Enqueuer) {
 	h.queue = q
 }
@@ -42,8 +41,7 @@ const (
 	emailResendTTL   = 2 * time.Minute
 	emailVerifyKey   = "email_verify:"
 	emailResendKey   = "email_resend:"
-	emailMaxRetries  = 3               // Maximum retry attempts
-	emailRetryDelay  = 5 * time.Second // Delay between retries
+	emailMaxRetries  = 3
 	emailSendTimeout = 30 * time.Second
 	emailQueueName   = "emails"
 )
@@ -69,23 +67,19 @@ func (h *EmailHandler) SendVerificationEmail(c fiber.Ctx, user *model.User, base
 		Email:  user.Email,
 		Body:   body,
 	}
-	if h.queue != nil {
-		err := h.queue.Enqueue(c.Context(), queue.Job{
-			Type:     TypeVerificationEmailTask,
-			Payload:  payload,
-			Queue:    emailQueueName,
-			MaxRetry: emailMaxRetries,
-			Timeout:  emailSendTimeout,
-		})
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, queue.ErrDisabled) {
-			return fmt.Errorf("failed to queue verification email: %w", err)
-		}
+	if h.queue == nil {
+		return fmt.Errorf("failed to queue verification email: %w", queue.ErrDisabled)
 	}
 
-	go h.sendVerificationEmailAsync(payload.UserID, payload.Email, payload.Body)
+	if err := h.queue.Enqueue(c.Context(), queue.Job{
+		Type:     TypeVerificationEmailTask,
+		Payload:  payload,
+		Queue:    emailQueueName,
+		MaxRetry: emailMaxRetries,
+		Timeout:  emailSendTimeout,
+	}); err != nil {
+		return fmt.Errorf("failed to queue verification email: %w", err)
+	}
 	return nil
 }
 
