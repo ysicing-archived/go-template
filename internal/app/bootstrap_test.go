@@ -1,10 +1,10 @@
 package app
 
 import (
-	"context"
 	"io"
 	"testing"
 
+	"github.com/ysicing/go-template/model"
 	"github.com/ysicing/go-template/store"
 
 	"github.com/rs/zerolog"
@@ -16,9 +16,15 @@ func TestInitDeps_SetsCache(t *testing.T) {
 	cfg.Database.DSN = testSQLiteDSN(t)
 
 	log := zerolog.New(io.Discard)
-	ctx := context.Background()
 
-	db, cache := initDBAndCache(ctx, cfg, &log)
+	db, err := store.InitDB(cfg.Database.Driver, cfg.Database.DSN, cfg.Log.Level)
+	if err != nil {
+		t.Fatalf("init db: %v", err)
+	}
+	if err := model.Migrate(db); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+	cache := store.NewMemoryCache()
 	t.Cleanup(func() {
 		_ = cache.Close()
 		sqlDB, err := db.DB()
@@ -27,7 +33,7 @@ func TestInitDeps_SetsCache(t *testing.T) {
 		}
 	})
 
-	deps := initDeps(ctx, db, cache, cfg, &log)
+	deps := initDeps(t.Context(), db, cache, cfg, &log)
 	if deps.Cache == nil {
 		t.Fatal("expected deps.Cache to be initialized")
 	}
@@ -42,9 +48,15 @@ func TestInitDepsInitializesTemplateModules(t *testing.T) {
 	cfg.Database.DSN = testSQLiteDSN(t)
 
 	log := zerolog.New(io.Discard)
-	ctx := context.Background()
 
-	db, cache := initDBAndCache(ctx, cfg, &log)
+	db, err := store.InitDB(cfg.Database.Driver, cfg.Database.DSN, cfg.Log.Level)
+	if err != nil {
+		t.Fatalf("init db: %v", err)
+	}
+	if err := model.Migrate(db); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+	cache := store.NewMemoryCache()
 	t.Cleanup(func() {
 		_ = cache.Close()
 		sqlDB, err := db.DB()
@@ -53,7 +65,7 @@ func TestInitDepsInitializesTemplateModules(t *testing.T) {
 		}
 	})
 
-	deps := initDeps(ctx, db, cache, cfg, &log)
+	deps := initDeps(t.Context(), db, cache, cfg, &log)
 
 	if deps.UserStore == nil {
 		t.Fatal("expected user store to be initialized")
@@ -69,18 +81,5 @@ func TestInitDepsInitializesTemplateModules(t *testing.T) {
 	}
 	if deps.Services.Auth == nil {
 		t.Fatal("expected auth service to be initialized")
-	}
-}
-
-func TestInitCache_FallbacksToMemoryWhenRedisUnavailable(t *testing.T) {
-	cfg := DefaultConfig()
-	cfg.Redis.Addr = "127.0.0.1:1"
-
-	log := zerolog.New(io.Discard)
-	cache := initCache(context.Background(), cfg, &log)
-	t.Cleanup(func() { _ = cache.Close() })
-
-	if _, ok := cache.(*store.MemoryCache); !ok {
-		t.Fatalf("expected memory cache fallback, got %T", cache)
 	}
 }

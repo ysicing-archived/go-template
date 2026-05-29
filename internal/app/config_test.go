@@ -19,6 +19,9 @@ func TestDefaultConfigUsesPort3206(t *testing.T) {
 	if cfg.Log.File.MaxSizeMB != 100 {
 		t.Fatalf("expected default log file max size 100MB, got %d", cfg.Log.File.MaxSizeMB)
 	}
+	if cfg.Redis.Addr != "127.0.0.1:6379" {
+		t.Fatalf("expected default redis addr %q, got %q", "127.0.0.1:6379", cfg.Redis.Addr)
+	}
 }
 
 func TestLoadConfigAppliesEnvOverridesWithoutConfigFile(t *testing.T) {

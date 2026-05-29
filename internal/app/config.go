@@ -85,6 +85,10 @@ func DefaultConfig() *Config {
 			Driver: "sqlite",
 			DSN:    "go-template.db",
 		},
+		Redis: RedisConfig{
+			Addr: "127.0.0.1:6379",
+			DB:   0,
+		},
 		JWT: JWTConfig{
 			Secret:          "change-me-in-production",
 			Issuer:          "go-template",

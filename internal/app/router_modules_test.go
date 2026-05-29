@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ysicing/go-template/model"
+	"github.com/ysicing/go-template/store"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/rs/zerolog"
@@ -22,7 +23,14 @@ func testRouteDeps(t *testing.T) *Deps {
 	cfg.Database.DSN = testSQLiteDSN(t)
 
 	log := zerolog.New(io.Discard)
-	db, cache := initDBAndCache(context.Background(), cfg, &log)
+	db, err := store.InitDB(cfg.Database.Driver, cfg.Database.DSN, cfg.Log.Level)
+	if err != nil {
+		t.Fatalf("init db: %v", err)
+	}
+	if err := model.Migrate(db); err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+	cache := store.NewMemoryCache()
 	t.Cleanup(func() {
 		_ = cache.Close()
 		sqlDB, err := db.DB()

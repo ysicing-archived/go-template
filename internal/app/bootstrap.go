@@ -48,16 +48,12 @@ func initDBAndCache(ctx context.Context, cfg *Config, log *zerolog.Logger) (*gor
 
 func initCache(ctx context.Context, cfg *Config, log *zerolog.Logger) store.Cache {
 	if cfg.Redis.Addr == "" {
-		log.Info().Msg("cache backend: memory (single-replica/development)")
-		return store.NewMemoryCache()
+		log.Fatal().Msg("redis.addr is required for cache and async queue")
 	}
 
 	redisCache := store.NewCache(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
 	if err := redisCache.Ping(ctx); err != nil {
-		log.Error().Err(err).Str("addr", cfg.Redis.Addr).Int("db", cfg.Redis.DB).Msg("cache ping failed, fallback to memory")
-		_ = redisCache.Close()
-		log.Warn().Msg("cache backend: memory (fallback, not suitable for multi-replica sharing)")
-		return store.NewMemoryCache()
+		log.Fatal().Err(err).Str("addr", cfg.Redis.Addr).Int("db", cfg.Redis.DB).Msg("cache ping failed")
 	}
 
 	log.Info().Str("addr", cfg.Redis.Addr).Int("db", cfg.Redis.DB).Msg("cache backend: redis (multi-replica ready)")
@@ -66,8 +62,7 @@ func initCache(ctx context.Context, cfg *Config, log *zerolog.Logger) store.Cach
 
 func initTaskQueue(cfg *Config, log *zerolog.Logger) (*queue.Client, *queue.Server) {
 	if cfg.Redis.Addr == "" {
-		log.Info().Msg("async task queue disabled because redis.addr is empty")
-		return nil, nil
+		log.Fatal().Msg("redis.addr is required for cache and async queue")
 	}
 	redisCfg := queue.RedisConfig{
 		Addr:     cfg.Redis.Addr,
@@ -76,9 +71,7 @@ func initTaskQueue(cfg *Config, log *zerolog.Logger) (*queue.Client, *queue.Serv
 	}
 	client := queue.NewClient(redisCfg)
 	if err := client.Ping(); err != nil {
-		log.Error().Err(err).Str("addr", cfg.Redis.Addr).Int("db", cfg.Redis.DB).Msg("async task queue ping failed, disabling queue")
-		_ = client.Close()
-		return nil, nil
+		log.Fatal().Err(err).Str("addr", cfg.Redis.Addr).Int("db", cfg.Redis.DB).Msg("async task queue ping failed")
 	}
 	server := queue.NewServer(queue.ServerConfig{
 		Redis:       redisCfg,
