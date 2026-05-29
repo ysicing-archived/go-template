@@ -168,16 +168,7 @@ func TestMemoryCache_Close(t *testing.T) {
 	}
 }
 
-func TestNewCache_Memory(t *testing.T) {
-	c := NewCache("", "", 0)
-	if _, ok := c.(*MemoryCache); !ok {
-		t.Errorf("expected *MemoryCache, got %T", c)
-	}
-	_ = c.Close()
-}
-
 func TestNewCache_Redis(t *testing.T) {
-	// Just verify it returns a non-nil Cache (no real Redis needed).
 	c := NewCache("localhost:6379", "", 0)
 	if c == nil {
 		t.Error("expected non-nil Cache")

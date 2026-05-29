@@ -7,8 +7,7 @@ import (
 	"time"
 )
 
-// Cache is a generic key-value cache interface.
-// Implementations include MemoryCache (default) and RedisCache.
+// Cache 是应用运行时使用的键值缓存接口；生产环境默认使用 Redis 实现。
 type Cache interface {
 	Ping(ctx context.Context) error
 	Close() error
@@ -242,11 +241,7 @@ func (m *MemoryCache) GetInt(_ context.Context, key string) (int64, error) {
 	return 0, nil
 }
 
-// NewCache creates a Cache. If Redis addr is provided, returns a Redis-backed cache;
-// otherwise returns an in-memory cache.
+// NewCache 创建 Redis-backed cache；调用方必须在启动阶段校验 Redis 地址和连通性。
 func NewCache(redisAddr, redisPassword string, redisDB int) Cache {
-	if redisAddr == "" {
-		return NewMemoryCache()
-	}
 	return newRedisCache(redisAddr, redisPassword, redisDB)
 }
