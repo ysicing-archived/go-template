@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"github.com/google/uuid"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
@@ -18,8 +17,6 @@ func InitDB(driver, dsn, logLevel string) (*gorm.DB, error) {
 	var dialector gorm.Dialector
 
 	switch driver {
-	case "sqlite":
-		dialector = sqlite.Open(dsn)
 	case "postgres":
 		dialector = postgres.Open(dsn)
 	case "mysql":
@@ -54,14 +51,11 @@ func InitDB(driver, dsn, logLevel string) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to register prometheus plugin: %w", err)
 	}
 
-	// Configure connection pool for non-SQLite drivers.
-	if driver != "sqlite" {
-		sqlDB, err := db.DB()
-		if err == nil {
-			sqlDB.SetMaxOpenConns(25)
-			sqlDB.SetMaxIdleConns(10)
-			sqlDB.SetConnMaxLifetime(5 * time.Minute)
-		}
+	sqlDB, err := db.DB()
+	if err == nil {
+		sqlDB.SetMaxOpenConns(25)
+		sqlDB.SetMaxIdleConns(10)
+		sqlDB.SetConnMaxLifetime(5 * time.Minute)
 	}
 
 	return db, nil

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ysicing/go-template/model"
 	pkglogger "github.com/ysicing/go-template/pkg/logger"
 	"github.com/ysicing/go-template/store"
 
@@ -23,16 +22,9 @@ func newTestSettingStore(t *testing.T) *store.SettingStore {
 	t.Helper()
 
 	cfg := DefaultConfig()
-	cfg.Database.Driver = "sqlite"
 	cfg.Database.DSN = testSQLiteDSN(t)
 
-	db, err := store.InitDB(cfg.Database.Driver, cfg.Database.DSN, cfg.Log.Level)
-	if err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := model.Migrate(db); err != nil {
-		t.Fatalf("migrate db: %v", err)
-	}
+	db := openSQLiteTestDB(t, cfg.Database.DSN)
 	cache := store.NewMemoryCache()
 	t.Cleanup(func() {
 		_ = cache.Close()

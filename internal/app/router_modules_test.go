@@ -19,17 +19,10 @@ func testRouteDeps(t *testing.T) *Deps {
 	t.Helper()
 
 	cfg := DefaultConfig()
-	cfg.Database.Driver = "sqlite"
 	cfg.Database.DSN = testSQLiteDSN(t)
 
 	log := zerolog.New(io.Discard)
-	db, err := store.InitDB(cfg.Database.Driver, cfg.Database.DSN, cfg.Log.Level)
-	if err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := model.Migrate(db); err != nil {
-		t.Fatalf("migrate db: %v", err)
-	}
+	db := openSQLiteTestDB(t, cfg.Database.DSN)
 	cache := store.NewMemoryCache()
 	t.Cleanup(func() {
 		_ = cache.Close()

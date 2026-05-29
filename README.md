@@ -130,7 +130,7 @@ Swagger 文档会按当前登录用户权限动态裁剪：
 从 `config.example.yaml` 开始，优先关注这些字段：
 
 - `server.addr`
-- `database.driver`
+- `database.driver`（生产仅支持 `postgres` / `mysql`）
 - `database.dsn`
 - `jwt.secret`
 - `jwt.issuer`

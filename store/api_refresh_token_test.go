@@ -7,15 +7,18 @@ import (
 	"time"
 
 	"github.com/ysicing/go-template/model"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 )
 
 func newTestAPIRefreshTokenStore(t *testing.T, cache Cache) *APIRefreshTokenStore {
 	t.Helper()
 
 	dbPath := filepath.Join(t.TempDir(), "refresh-token.db")
-	db, err := InitDB("sqlite", dbPath, "error")
+	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("InitDB() error = %v", err)
+		t.Fatalf("open sqlite: %v", err)
 	}
 	if err := model.Migrate(db); err != nil {
 		t.Fatalf("Migrate() error = %v", err)

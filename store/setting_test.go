@@ -9,13 +9,14 @@ import (
 	"github.com/ysicing/go-template/model"
 	"github.com/ysicing/go-template/pkg/crypto"
 
+	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 )
 
 func newSettingStoreTest(t *testing.T) (*SettingStore, *gorm.DB, Cache) {
 	t.Helper()
 
-	db, err := InitDB("sqlite", filepath.Join(t.TempDir(), "settings.db"), "error")
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "settings.db")), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
@@ -37,7 +38,7 @@ func newSettingStoreTest(t *testing.T) (*SettingStore, *gorm.DB, Cache) {
 func newEncryptedSettingStoreTest(t *testing.T, key string) (*SettingStore, *gorm.DB, Cache) {
 	t.Helper()
 
-	db, err := InitDB("sqlite", filepath.Join(t.TempDir(), "settings-encrypted.db"), "error")
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "settings-encrypted.db")), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}

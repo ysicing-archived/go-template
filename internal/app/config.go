@@ -82,8 +82,8 @@ func DefaultConfig() *Config {
 			Addr: ":3206",
 		},
 		Database: DatabaseConfig{
-			Driver: "sqlite",
-			DSN:    "go-template.db",
+			Driver: "postgres",
+			DSN:    "host=127.0.0.1 user=go_template password=go_template dbname=go_template port=5432 sslmode=disable TimeZone=Asia/Shanghai",
 		},
 		Redis: RedisConfig{
 			Addr: "127.0.0.1:6379",

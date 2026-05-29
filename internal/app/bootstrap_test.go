@@ -4,26 +4,38 @@ import (
 	"io"
 	"testing"
 
+	"github.com/glebarez/sqlite"
 	"github.com/ysicing/go-template/model"
 	"github.com/ysicing/go-template/store"
 
 	"github.com/rs/zerolog"
+	"gorm.io/gorm"
 )
 
-func TestInitDeps_SetsCache(t *testing.T) {
-	cfg := DefaultConfig()
-	cfg.Database.Driver = "sqlite"
-	cfg.Database.DSN = testSQLiteDSN(t)
-
-	log := zerolog.New(io.Discard)
-
-	db, err := store.InitDB(cfg.Database.Driver, cfg.Database.DSN, cfg.Log.Level)
+func openSQLiteTestDB(t *testing.T, dsn string) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("init db: %v", err)
+		t.Fatalf("open sqlite test db: %v", err)
 	}
 	if err := model.Migrate(db); err != nil {
 		t.Fatalf("migrate db: %v", err)
 	}
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	return db
+}
+
+func TestInitDeps_SetsCache(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Database.DSN = testSQLiteDSN(t)
+
+	log := zerolog.New(io.Discard)
+
+	db := openSQLiteTestDB(t, cfg.Database.DSN)
 	cache := store.NewMemoryCache()
 	t.Cleanup(func() {
 		_ = cache.Close()
@@ -44,18 +56,11 @@ func TestInitDeps_SetsCache(t *testing.T) {
 
 func TestInitDepsInitializesTemplateModules(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.Database.Driver = "sqlite"
 	cfg.Database.DSN = testSQLiteDSN(t)
 
 	log := zerolog.New(io.Discard)
 
-	db, err := store.InitDB(cfg.Database.Driver, cfg.Database.DSN, cfg.Log.Level)
-	if err != nil {
-		t.Fatalf("init db: %v", err)
-	}
-	if err := model.Migrate(db); err != nil {
-		t.Fatalf("migrate db: %v", err)
-	}
+	db := openSQLiteTestDB(t, cfg.Database.DSN)
 	cache := store.NewMemoryCache()
 	t.Cleanup(func() {
 		_ = cache.Close()
